@@ -1,0 +1,260 @@
+<div class="admin-documents-container">
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2>Gestión de Documentos</h2>
+      <p class="text-muted">Administra los documentos para el sistema RAG</p>
+    </div>
+    <button class="btn btn-primary" (click)="showUploadForm = !showUploadForm">
+      <i class="fas fa-plus"></i> {{ showUploadForm ? 'Cancelar' : 'Nuevo Documento' }}
+    </button>
+  </div>
+
+  <!-- Alertas -->
+  <div *ngIf="error" class="alert alert-danger alert-dismissible fade show">
+    {{ error }}
+    <button type="button" class="close" (click)="error = null">
+      <span>&times;</span>
+    </button>
+  </div>
+  <div *ngIf="success" class="alert alert-success alert-dismissible fade show">
+    {{ success }}
+    <button type="button" class="close" (click)="success = null">
+      <span>&times;</span>
+    </button>
+  </div>
+
+  <!-- Formulario de Upload -->
+  <div *ngIf="showUploadForm" class="card mb-4">
+    <div class="card-header">
+      <h5 class="mb-0">Subir Nuevo Documento</h5>
+    </div>
+    <div class="card-body">
+      <form (ngSubmit)="subirDocumento()">
+        <div class="row">
+          <div class="col-md-8">
+            <div class="form-group">
+              <label>Título *</label>
+              <input type="text" class="form-control" [(ngModel)]="uploadData.titulo" name="titulo" required>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="form-group">
+              <label>Tipo *</label>
+              <select class="form-control" [(ngModel)]="uploadData.tipo" name="tipo" required>
+                <option *ngFor="let tipo of tiposDocumento" [value]="tipo.value">{{ tipo.label }}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-md-6">
+            <div class="form-group">
+              <label>Sector</label>
+              <select class="form-control" [(ngModel)]="uploadData.sector" name="sector">
+                <option value="">Seleccionar...</option>
+                <option *ngFor="let sector of sectores" [value]="sector">{{ sector }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="form-group">
+              <label>Año</label>
+              <input type="number" class="form-control" [(ngModel)]="uploadData.anio" name="anio">
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="form-group">
+              <label>Archivo *</label>
+              <div class="custom-file">
+                <input type="file" class="custom-file-input" id="archivo" 
+                       (change)="onFileSelected($event)" accept=".pdf,.txt,.md">
+                <label class="custom-file-label" for="archivo">
+                  {{ selectedFile?.name || 'Seleccionar archivo...' }}
+                </label>
+              </div>
+              <small class="form-text text-muted">Máximo 50MB. PDF, TXT o MD.</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-md-6">
+            <div class="form-group">
+              <label>Autor</label>
+              <input type="text" class="form-control" [(ngModel)]="uploadData.autor" name="autor">
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group">
+              <label>Fuente</label>
+              <input type="text" class="form-control" [(ngModel)]="uploadData.fuente" name="fuente">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Descripción</label>
+          <textarea class="form-control" rows="2" [(ngModel)]="uploadData.descripcion" name="descripcion"></textarea>
+        </div>
+
+        <!-- Progress Bar -->
+        <div *ngIf="uploading" class="mb-3">
+          <div class="progress">
+            <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                 role="progressbar" [style.width.%]="uploadProgress">
+              {{ uploadProgress }}%
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-success" [disabled]="uploading || !selectedFile">
+          <i class="fas fa-upload"></i> 
+          {{ uploading ? 'Subiendo...' : 'Subir Documento' }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Estadísticas -->
+  <div *ngIf="stats" class="row mb-4">
+    <div class="col-md-3">
+      <div class="card bg-primary text-white">
+        <div class="card-body">
+          <h4>{{ stats.documentos?.total || 0 }}</h4>
+          <p class="mb-0">Total Documentos</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card bg-success text-white">
+        <div class="card-body">
+          <h4>{{ stats.documentos?.completados || 0 }}</h4>
+          <p class="mb-0">Procesados</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card bg-warning text-white">
+        <div class="card-body">
+          <h4>{{ stats.documentos?.procesando || 0 }}</h4>
+          <p class="mb-0">En Proceso</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card bg-danger text-white">
+        <div class="card-body">
+          <h4>{{ stats.documentos?.errores || 0 }}</h4>
+          <p class="mb-0">Con Error</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <div class="row">
+        <div class="col-md-4">
+          <label>Filtrar por Estado</label>
+          <select class="form-control" [(ngModel)]="filtroEstado" (change)="cargarDocumentos()">
+            <option value="">Todos</option>
+            <option value="completado">Completado</option>
+            <option value="procesando">Procesando</option>
+            <option value="error">Error</option>
+            <option value="pendiente">Pendiente</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label>Filtrar por Tipo</label>
+          <select class="form-control" [(ngModel)]="filtroTipo" (change)="cargarDocumentos()">
+            <option value="">Todos</option>
+            <option *ngFor="let tipo of tiposDocumento" [value]="tipo.value">{{ tipo.label }}</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de Documentos -->
+  <div class="card">
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Documento</th>
+              <th>Tipo</th>
+              <th>Estado</th>
+              <th>Chunks</th>
+              <th>Fecha</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let doc of documentos">
+              <td>{{ doc.id }}</td>
+              <td>
+                <strong>{{ doc.titulo }}</strong>
+                <br>
+                <small class="text-muted">{{ doc.archivo_original }}</small>
+                <br>
+                <small class="text-muted">{{ formatFileSize(doc.archivo_size) }}</small>
+              </td>
+              <td>
+                <span class="badge badge-info">
+                  {{ tiposDocumento.find(t => t.value === doc.tipo)?.label || doc.tipo }}
+                </span>
+                <div *ngIf="doc.sector" class="mt-1">
+                  <small class="text-muted">{{ doc.sector }}</small>
+                </div>
+              </td>
+              <td>
+                <span class="badge" [ngClass]="getEstadoClass(doc.estado_procesamiento)">
+                  {{ doc.estado_procesamiento }}
+                </span>
+                <div *ngIf="doc.error_mensaje" class="mt-1">
+                  <small class="text-danger" [title]="doc.error_mensaje">
+                    {{ doc.error_mensaje.substring(0, 50) }}...
+                  </small>
+                </div>
+              </td>
+              <td>{{ doc.chunk_count }}</td>
+              <td>{{ doc.fecha_subida | date:'short' }}</td>
+              <td>
+                <button class="btn btn-sm btn-outline-primary mr-1" 
+                        (click)="reprocesarDocumento(doc.id)"
+                        [disabled]="doc.estado_procesamiento === 'procesando'"
+                        title="Reprocesar">
+                  <i class="fas fa-sync"></i>
+                </button>
+                <a [href]="doc.archivo_url" target="_blank" class="btn btn-sm btn-outline-info mr-1" title="Ver archivo">
+                  <i class="fas fa-eye"></i>
+                </a>
+                <button class="btn btn-sm btn-outline-danger" 
+                        (click)="eliminarDocumento(doc.id)"
+                        title="Eliminar">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="documentos.length === 0 && !loading">
+              <td colspan="7" class="text-center text-muted py-4">
+                No hay documentos. Sube el primero.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Loading -->
+      <div *ngIf="loading" class="text-center py-4">
+        <div class="spinner-border text-primary"></div>
+        <p class="mt-2">Cargando documentos...</p>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,143 @@
+<div class="enterprise-dashboard">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.closed]="!sidebarOpen">
+    <div class="sidebar-header">
+      <h5>Conversaciones</h5>
+      <button class="btn btn-sm btn-primary" (click)="nuevaConversacion()">
+        <i class="fas fa-plus"></i> Nueva
+      </button>
+    </div>
+
+    <div class="conversations-list">
+      <div *ngFor="let conv of conversaciones" 
+           class="conversation-item"
+           [class.active]="conversacionActual?.id === conv.id"
+           (click)="seleccionarConversacion(conv)">
+        <div class="conversation-title">{{ conv.titulo }}</div>
+        <div class="conversation-meta">
+          <span>{{ conv.total_mensajes }} mensajes</span>
+          <span>{{ formatRelativeDate(conv.fecha_ultimo_mensaje || conv.fecha_inicio) }}</span>
+        </div>
+      </div>
+
+      <div *ngIf="conversaciones.length === 0" class="empty-state">
+        No hay conversaciones previas
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-outline-light btn-sm w-100" (click)="generarResumen()" 
+              [disabled]="!conversacionActual || mensajes.length < 2">
+        <i class="fas fa-file-alt"></i> Generar Resumen
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Header -->
+    <header class="chat-header">
+      <button class="btn btn-link sidebar-toggle" (click)="toggleSidebar()">
+        <i class="fas fa-bars"></i>
+      </button>
+      <div class="header-title">
+        <h5 *ngIf="conversacionActual">{{ conversacionActual.titulo }}</h5>
+        <h5 *ngIf="!conversacionActual">Nueva Conversación</h5>
+      </div>
+      <div class="header-actions">
+        <span class="badge badge-info" *ngIf="loading">
+          <i class="fas fa-spinner fa-spin"></i> Pensando...
+        </span>
+      </div>
+    </header>
+
+    <!-- Error Alert -->
+    <div *ngIf="error" class="alert alert-danger m-3">
+      {{ error }}
+      <button type="button" class="close" (click)="error = null">
+        <span>&times;</span>
+      </button>
+    </div>
+
+    <!-- Chat Container -->
+    <div class="chat-container" #chatContainer>
+      <!-- Empty State con Sugerencias -->
+      <div *ngIf="mensajes.length === 0" class="empty-chat">
+        <div class="welcome-message">
+          <h3>👋 ¡Bienvenido al Asistente de Inteligencia Laboral!</h3>
+          <p>Puedo ayudarte a entender el impacto de la IA en el mercado laboral según los documentos disponibles.</p>
+        </div>
+
+        <div class="suggestions">
+          <p class="text-muted mb-3">Prueba con alguna de estas preguntas:</p>
+          <div class="suggestion-chips">
+            <button *ngFor="let sug of sugerencias" 
+                    class="btn btn-outline-primary suggestion-chip"
+                    (click)="usarSugerencia(sug)">
+              {{ sug }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mensajes -->
+      <div *ngFor="let mensaje of mensajes" class="message" [class.assistant]="mensaje.role === 'assistant'">
+        <div class="message-avatar">
+          <i class="fas" [class.fa-user]="mensaje.role === 'user'" [class.fa-robot]="mensaje.role === 'assistant'"></i>
+        </div>
+        <div class="message-content">
+          <div class="message-bubble" [innerHTML]="formatMessage(mensaje.content)"></div>
+          
+          <!-- Fuentes -->
+          <div *ngIf="hasFuentes(mensaje)" class="message-sources">
+            <small class="text-muted">Fuentes:</small>
+            <div class="source-chips">
+              <span *ngFor="let fuente of mensaje.fuentes" class="source-chip" [title]="fuente.preview">
+                Doc #{{ fuente.documento_id }}
+              </span>
+            </div>
+          </div>
+
+          <div class="message-time">
+            {{ formatRelativeDate(mensaje.timestamp) }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading Indicator -->
+      <div *ngIf="loading && mensajes.length > 0" class="message assistant">
+        <div class="message-avatar">
+          <i class="fas fa-robot"></i>
+        </div>
+        <div class="message-content">
+          <div class="typing-indicator">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="input-area">
+      <div class="input-wrapper">
+        <textarea 
+          #messageInput
+          [(ngModel)]="mensajeInput" 
+          placeholder="Escribe tu pregunta sobre el mercado laboral..."
+          (keydown.enter)="onEnterPress($event)"
+          rows="1"
+          class="form-control">
+        </textarea>
+        <button class="btn btn-primary send-btn" (click)="enviarMensaje()" [disabled]="loading || !mensajeInput.trim()">
+          <i class="fas fa-paper-plane"></i>
+        </button>
+      </div>
+      <small class="text-muted d-block mt-2">
+        <i class="fas fa-info-circle"></i> 
+        Shift + Enter para nueva línea
+      </small>
+    </div>
+  </main>
+</div>

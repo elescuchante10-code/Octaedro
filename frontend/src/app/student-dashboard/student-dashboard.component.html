@@ -1,0 +1,168 @@
+<div class="student-dashboard">
+  <!-- Sidebar de navegación -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <h4>🎯 Octaedro</h4>
+      <p class="text-muted small">Tu orientador vocacional</p>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-item" [class.active]="vistaActiva === 'chat'" (click)="verChat()">
+        <i class="fas fa-comments"></i>
+        <span>Diagnóstico</span>
+        <span *ngIf="!diagnosticoCompletado" class="badge badge-primary">{{ pasoActual }}/{{ pasosTotales }}</span>
+      </button>
+
+      <button class="nav-item" [class.active]="vistaActiva === 'recomendaciones'" 
+              [disabled]="!diagnosticoCompletado"
+              (click)="verRecomendaciones()">
+        <i class="fas fa-star"></i>
+        <span>Mis Recomendaciones</span>
+        <span *ngIf="diagnosticoCompletado" class="badge badge-success">{{ recomendaciones.length }}</span>
+      </button>
+
+      <button class="nav-item" [class.active]="vistaActiva === 'carreras'" (click)="explorarCarreras()">
+        <i class="fas fa-graduation-cap"></i>
+        <span>Explorar Carreras</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-outline-light btn-sm w-100" (click)="reiniciarDiagnostico()">
+        <i class="fas fa-redo"></i> Reiniciar
+      </button>
+    </div>
+  </aside>
+
+  <!-- Contenido principal -->
+  <main class="main-content">
+    <!-- Header -->
+    <header class="content-header">
+      <h2 *ngIf="vistaActiva === 'chat'">Diagnóstico Vocacional</h2>
+      <h2 *ngIf="vistaActiva === 'recomendaciones'">Tus Recomendaciones</h2>
+      <h2 *ngIf="vistaActiva === 'carreras'">Explorar Carreras</h2>
+    </header>
+
+    <!-- Progreso (solo en chat) -->
+    <div *ngIf="vistaActiva === 'chat'" class="progress-section">
+      <div class="d-flex justify-content-between mb-2">
+        <span class="text-muted">Progreso del diagnóstico</span>
+        <span class="font-weight-bold">{{ progreso }}%</span>
+      </div>
+      <div class="progress">
+        <div class="progress-bar" [class]="getProgresoColor()" 
+             role="progressbar" [style.width.%]="progreso">
+        </div>
+      </div>
+      <p class="text-muted small mt-2">
+        Paso {{ pasoActual }} de {{ pasosTotales }}
+      </p>
+    </div>
+
+    <!-- Error -->
+    <div *ngIf="error" class="alert alert-danger m-3">
+      {{ error }}
+      <button type="button" class="close" (click)="error = null">
+        <span>&times;</span>
+      </button>
+    </div>
+
+    <!-- VISTA: CHAT -->
+    <div *ngIf="vistaActiva === 'chat'" class="chat-view">
+      <div class="chat-container" #chatContainer>
+        <div *ngFor="let mensaje of mensajes" class="message" [class.assistant]="mensaje.role === 'assistant'">
+          <div class="message-avatar">
+            <i class="fas" [class.fa-user]="mensaje.role === 'user'" [class.fa-robot]="mensaje.role === 'assistant'"></i>
+          </div>
+          <div class="message-content">
+            <div class="message-bubble" [innerHTML]="formatMessage(mensaje.content)"></div>
+            <div class="message-time">{{ mensaje.timestamp | date:'shortTime' }}</div>
+          </div>
+        </div>
+
+        <!-- Loading -->
+        <div *ngIf="loading" class="message assistant">
+          <div class="message-avatar"><i class="fas fa-robot"></i></div>
+          <div class="message-content">
+            <div class="typing-indicator">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input -->
+      <div class="chat-input-area">
+        <div class="input-group">
+          <textarea [(ngModel)]="mensajeInput" 
+                    placeholder="Escribe tu respuesta..."
+                    (keydown.enter)="onEnterPress($event)"
+                    class="form-control"
+                    rows="2"></textarea>
+          <div class="input-group-append">
+            <button class="btn btn-primary" (click)="enviarMensaje()" [disabled]="loading || !mensajeInput.trim()">
+              <i class="fas fa-paper-plane"></i>
+            </button>
+          </div>
+        </div>
+        <small class="text-muted">Shift + Enter para nueva línea</small>
+      </div>
+    </div>
+
+    <!-- VISTA: RECOMENDACIONES -->
+    <div *ngIf="vistaActiva === 'recomendaciones'" class="recommendations-view">
+      <div *ngIf="!diagnosticoCompletado" class="empty-state">
+        <i class="fas fa-clipboard-list fa-3x text-muted mb-3"></i>
+        <h4>Completa el diagnóstico primero</h4>
+        <p class="text-muted">Termina la conversación de 8 pasos para recibir tus recomendaciones personalizadas.</p>
+        <button class="btn btn-primary" (click)="verChat()">Ir al Diagnóstico</button>
+      </div>
+
+      <div *ngIf="diagnosticoCompletado && recomendaciones.length > 0" class="recommendations-list">
+        <div class="recommendation-intro mb-4">
+          <h4>🎉 ¡Análisis completado!</h4>
+          <p class="text-muted">Basado en tu perfil, estas carreras podrían ser ideales para ti:</p>
+        </div>
+
+        <div *ngFor="let carrera of recomendaciones; let i = index" class="recommendation-card">
+          <div class="recommendation-rank">{{ i + 1 }}</div>
+          <div class="recommendation-content">
+            <h5>{{ carrera.nombre }}</h5>
+            <p class="text-muted small">{{ carrera.area_conocimiento }}</p>
+            
+            <div class="match-score">
+              <div class="score-bar">
+                <div class="score-fill" [style.width.%]="carrera.match_score"></div>
+              </div>
+              <span class="score-label">{{ carrera.match_score }}% match</span>
+            </div>
+
+            <div *ngIf="carrera.match_razones?.length" class="match-reasons">
+              <small class="text-success">
+                <i class="fas fa-check-circle"></i> {{ carrera.match_razones.join(' • ') }}
+              </small>
+            </div>
+
+            <div class="career-stats mt-2">
+              <span class="badge badge-info" *ngIf="carrera.demanda_futura">
+                Demanda: {{ carrera.demanda_futura }}
+              </span>
+              <span class="badge badge-secondary" *ngIf="carrera.perfil_holland_primario">
+                Perfil: {{ carrera.perfil_holland_primario }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA: CARRERAS (placeholder) -->
+    <div *ngIf="vistaActiva === 'carreras'" class="careers-view">
+      <div class="empty-state">
+        <i class="fas fa-search fa-3x text-muted mb-3"></i>
+        <h4>Explorador de Carreras</h4>
+        <p class="text-muted">Próximamente: Explora todas las carreras disponibles, filtra por área, universidad, salario y más.</p>
+      </div>
+    </div>
+  </main>
+</div>
